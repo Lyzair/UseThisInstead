@@ -95,16 +95,33 @@ public static class UseThisInstead
                 continue;
             }
 
-            while (true)
+            if (replacement.GetNewPublishedFileId() == publishedFileId.m_PublishedFileId)
             {
-                if (!modReplacements.TryGetValue(replacement.GetNewPublishedFileId(), out var newReplacement))
+                logMessage($"Ignoring {mod.Name} since its replacement entry points back to the mod itself", warning: true);
+                continue;
+            }
+
+            var visitedWorkshopIds = new HashSet<ulong> { publishedFileId.m_PublishedFileId };
+            var followedReplacementChain = false;
+            while (visitedWorkshopIds.Add(replacement.GetNewPublishedFileId()) &&
+                   modReplacements.TryGetValue(replacement.GetNewPublishedFileId(), out var newReplacement))
+            {
+                if (visitedWorkshopIds.Contains(newReplacement.GetNewPublishedFileId()))
                 {
+                    logMessage(
+                        $"Replacement chain for {mod.Name} loops back to {newReplacement.newName} ({newReplacement.newWorkshopId}), using {replacement.newName} ({replacement.newWorkshopId}) as the replacement.",
+                        warning: true);
                     break;
                 }
 
+                followedReplacementChain = true;
+                replacement = newReplacement;
+            }
+
+            if (followedReplacementChain && UseThisInsteadMod.Instance.Settings.VeboseLogging)
+            {
                 logMessage(
                     $"Replacement for {mod.Name} does not support the latest version of the game, but found a replacement for that mod as well.");
-                replacement = newReplacement;
             }
 
             var replacementPublishedFileId = replacement.GetReplacementPublishedFileId();
